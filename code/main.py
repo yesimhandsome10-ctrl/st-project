@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
+import altair as alt  # 높은 순서대로 그래프를 정렬하기 위해 추가
 
 st.title("닭강정 팀 프로젝트")
 st.header("처벌이 강할수록 범죄가 정말 줄어들까?")
@@ -61,12 +62,19 @@ st.dataframe(df_final)
 
 # --- 5. 탐색적 데이터 분석 그래프 (체크리스트 2번) ---
 st.subheader("3. 탐색적 데이터 분석 (EDA)")
-st.write("#### 📊 동종재범률 상위 10개 범죄")
+st.write("#### 📊 동종재범률 상위 10개 범죄 (높은 순)")
 st.caption("X축: 범죄명 / Y축: 동종재범률 (예: 0.5 = 50%)")
 
 # 동종재범률 기준 내림차순 정렬 후 상위 10개 추출
 top10 = df_final.sort_values('동종재범률', ascending=False).head(10)
-chart_data = top10.set_index('범죄명')[['동종재범률']]
 
-# 바 차트 그리기
-st.bar_chart(chart_data)
+# Altair를 사용하여 막대그래프를 크기 순(내림차순)으로 고정하여 그리기
+chart = alt.Chart(top10).mark_bar().encode(
+    x=alt.X('범죄명', sort='-y', title='범죄명'), # sort='-y'가 Y축 기준 내림차순 정렬을 의미합니다.
+    y=alt.Y('동종재범률', title='동종재범률')
+).properties(
+    height=400
+)
+
+# 스트림릿 화면에 차트 출력
+st.altair_chart(chart, use_container_width=True)
