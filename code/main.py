@@ -53,7 +53,7 @@ leaves['장기3년초과재범률'] = (leaves['동종_3년초과'] + leaves['이
 features = ['범죄명', '합계', '동종재범률', '단기1년재범률', '장기3년초과재범률']
 df_final = leaves[features].copy()
 
-# --- 4. 전처리 결과 및 기준 ---
+# --- 4. 전처리 결과 ---
 st.subheader("2. 데이터 전처리 결과")
 st.write("- **처리 기준:** 중복 집계를 막기 위해 '소계' 행을 빼고 세부 범죄만 남겼으며, 재범자가 0명인 빈 데이터 1건을 삭제했습니다.")
 st.write(f"- **처리 전:** {data.shape[0]}행 ➔ **처리 후:** {df_final.shape[0]}행")
@@ -62,27 +62,35 @@ st.dataframe(df_final)
 # --- 5. 탐색적 데이터 분석 그래프 (EDA) ---
 st.subheader("3. 탐색적 데이터 분석 (EDA)")
 
-# 5-1. 동종재범률 상위 10개 차트 (파란색, 내림차순)
-st.write("#### 📊 동종재범률 상위 10개 범죄 (높은 순)")
-st.caption("X축: 범죄명 / Y축: 동종재범률 (예: 0.5 = 50%)")
-
+# 5-1. 높은 순 (상위 10개)
+st.write("#### 📈 동종재범률 상위 10개 범죄 (높은 순)")
 top10 = df_final.sort_values('동종재범률', ascending=False).head(10)
-chart_top = alt.Chart(top10).mark_bar().encode(
-    x=alt.X('범죄명', sort='-y', title='범죄명'), # '-y'로 높은 순서대로 정렬
+
+chart_high = alt.Chart(top10).mark_bar(color='#1f77b4').encode(
+    x=alt.X('범죄명', sort='-y', title='범죄명'), # 내림차순 정렬 (-y)
     y=alt.Y('동종재범률', title='동종재범률')
 ).properties(height=400)
+st.altair_chart(chart_high, use_container_width=True)
 
-st.altair_chart(chart_top, use_container_width=True)
 
-# 5-2. 동종재범률 하위 10개 차트 (빨간색, 오름차순)
-st.write("#### 📉 동종재범률 하위 10개 범죄 (낮은 순)")
-st.caption("X축: 범죄명 / Y축: 동종재범률 (예: 0.1 = 10%)")
+# 5-2. 낮은 순 (하위 10개 + 살인, 방화 등 강력범죄 포함)
+st.write("#### 📉 동종재범률 최하위권 및 주요 강력범죄 비교 (낮은 순)")
+st.caption("우리의 초기 예상(강력범죄의 재범률이 높을 것이다)이 맞는지 검증하기 위한 그래프입니다.")
 
-# 오름차순으로 정렬하여 하위 10개 추출
+# 동종재범률 하위 10개 추출
 bottom10 = df_final.sort_values('동종재범률', ascending=True).head(10)
-chart_bottom = alt.Chart(bottom10).mark_bar(color='#FF4B4B').encode(
-    x=alt.X('범죄명', sort='y', title='범죄명'), # 'y'로 낮은 순서대로 정렬
+
+# 강력범죄(살인, 방화, 성폭력, 강도) 강제 포함
+target_crimes = ['살인', '방화', '성폭력', '강도']
+violent_df = df_final[df_final['범죄명'].isin(target_crimes)]
+
+# 두 데이터를 합치고 중복 제거한 뒤 오름차순(낮은 순)으로 다시 정렬
+bottom_and_violent = pd.concat([bottom10, violent_df]).drop_duplicates(subset=['범죄명'])
+bottom_and_violent = bottom_and_violent.sort_values('동종재범률', ascending=True)
+
+# 차트 그리기
+chart_low = alt.Chart(bottom_and_violent).mark_bar(color='#ff7f0e').encode( # 주황색으로 구분
+    x=alt.X('범죄명', sort='y', title='범죄명'), # 오름차순 정렬 (y)
     y=alt.Y('동종재범률', title='동종재범률')
 ).properties(height=400)
-
-st.altair_chart(chart_bottom, use_container_width=True)
+st.altair_chart(chart_low, use_container_width=True)
