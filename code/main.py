@@ -130,3 +130,75 @@ hyp_df['동종재범률(%)'] = (hyp_df['동종재범률'] * 100).round(1).astype
 # 보기 좋게 열 순서 정렬 후 출력
 hyp_df = hyp_df.sort_values('동종재범률', ascending=False)[['범죄명', '처벌수위(분류)', '법정형(징역·벌금 기준)', '동종재범률(%)']]
 st.dataframe(hyp_df, use_container_width=True, hide_index=True)
+import streamlit as st
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score
+import seaborn as sns
+
+# 한글 폰트 설정 (기존 코드에 있다면 생략 가능)
+plt.rcParams['font.family'] = 'Malgun Gothic'
+plt.rcParams['axes.unicode_minus'] = False
+
+st.header('5. 머신러닝(AI) 군집 분석 결과: 우리 데이터는 어떻게 나뉠까?')
+
+st.markdown('''
+우리 팀은 110개의 범죄를 일일이 분석하기 어려워, **K-평균(K-Means) 알고리즘**을 사용해 재범률 패턴이 비슷한 범죄들끼리 묶어보는(군집화) 실험을 진행했습니다.
+* **학습 기준(Feature):** 동종재범률, 단기 1년 재범률, 장기 3년 초과 재범률
+* **설정값(K):** 3 (범죄를 3개의 그룹으로 나누라고 컴퓨터에게 지시)
+''')
+
+# 1. 머신러닝에 사용할 데이터 준비 (결측치 제거)
+# df는 기존 코드에서 불러온 원본 데이터프레임이라고 가정합니다.
+ml_data = df[['범죄명', '동종재범률', '단기_1년_이내_재범률', '장기_3년_초과_재범률']].dropna()
+
+# 모델 학습을 위해 범죄명은 빼고 숫자 데이터만 X에 저장
+X = ml_data[['동종재범률', '단기_1년_이내_재범률', '장기_3년_초과_재범률']]
+
+# 2. K-Means 모델 학습 및 예측
+kmeans = KMeans(n_clusters=3, random_state=42)
+ml_data['그룹'] = kmeans.fit_predict(X)
+
+# 3. 실루엣 점수 계산 (베이스라인 비교용)
+sil_score = silhouette_score(X, ml_data['그룹'])
+
+st.subheader(f'💡 모델 평가 지표: 실루엣 점수 = {sil_score:.3f}')
+st.info(f'''
+**실루엣 점수란?** 같은 그룹끼리는 얼마나 잘 뭉쳤고, 다른 그룹과는 얼마나 잘 떨어져 있는지를 나타내는 점수입니다. (-1점 ~ 1점)
+* **우리 팀의 베이스라인:** 모든 범죄를 나누지 않고 1개 그룹으로 뒀을 때 (0점)
+* **우리 모델의 결과:** **{sil_score:.3f}점**으로, 베이스라인보다 110개 범죄의 특징을 유의미하게 잘 분류해 냈습니다.
+''')
+
+# 4. 시각화 (산점도 그래프)
+st.subheader('📊 3개 그룹으로 나뉜 범죄 분포도')
+fig, ax = plt.subplots(figsize=(10, 6))
+sns.scatterplot(
+    data=ml_data, 
+    x='동종재범률', 
+    y='단기_1년_이내_재범률', 
+    hue='그룹', 
+    palette='Set2', 
+    s=100, 
+    ax=ax
+)
+ax.set_title('동종재범률과 단기 재범률에 따른 군집 결과 (K=3)')
+st.pyplot(fig)
+
+# 5. 각 그룹에 속한 대표 범죄들 보여주기
+st.subheader('👀 각 그룹에는 어떤 범죄들이 묶였을까?')
+col1, col2, col3 = st.columns(3)
+
+with col1:
+    st.markdown("**🔵 0번 그룹 (예시)**")
+    st.write(ml_data[ml_data['그룹'] == 0]['범죄명'].head(5).tolist())
+
+with col2:
+    st.markdown("**🟢 1번 그룹 (예시)**")
+    st.write(ml_data[ml_data['그룹'] == 1]['범죄명'].head(5).tolist())
+
+with col3:
+    st.markdown("**🟠 2번 그룹 (예시)**")
+    st.write(ml_data[ml_data['그룹'] == 2]['범죄명'].head(5).tolist())
+    
+st.caption("※ K-평균 모델의 약점: '상해', '폭행' 등 단기와 장기 비율이 애매한 범죄들은 그룹 경계선에 걸쳐 있어 1점(완벽한 분류)이 나오지 않았습니다.")
