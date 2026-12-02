@@ -2,6 +2,21 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import altair as alt
+import matplotlib.pyplot as plt
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score
+import seaborn as sns
+
+# Streamlit Cloud 환경에서 한글 깨짐 방지를 위한 폰트 설정 (안전한 방식)
+import platform
+if platform.system() == 'Windows':
+    plt.rcParams['font.family'] = 'Malgun Gothic'
+elif platform.system() == 'Darwin': # Mac
+    plt.rcParams['font.family'] = 'AppleGothic'
+else: # Linux (Streamlit Cloud)
+    plt.rcParams['font.family'] = 'NanumGothic'
+    
+plt.rcParams['axes.unicode_minus'] = False
 
 st.title("닭강정 팀 프로젝트")
 st.header("처벌이 강할수록 범죄가 정말 줄어들까?")
@@ -62,6 +77,7 @@ def categorize_punishment(crime_name):
 
 leaves['처벌수위(분류)'] = leaves['범죄명'].apply(categorize_punishment)
 
+# 머신러닝에 활용하기 위해 '단기1년재범률', '장기3년초과재범률'도 df_final에 포함시켰습니다.
 features = ['범죄명', '합계', '처벌수위(분류)', '동종재범률', '단기1년재범률', '장기3년초과재범률']
 df_final = leaves[features].copy()
 
@@ -130,17 +146,9 @@ hyp_df['동종재범률(%)'] = (hyp_df['동종재범률'] * 100).round(1).astype
 # 보기 좋게 열 순서 정렬 후 출력
 hyp_df = hyp_df.sort_values('동종재범률', ascending=False)[['범죄명', '처벌수위(분류)', '법정형(징역·벌금 기준)', '동종재범률(%)']]
 st.dataframe(hyp_df, use_container_width=True, hide_index=True)
-import streamlit as st
-import pandas as pd
-import matplotlib.pyplot as plt
-from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score
-import seaborn as sns
 
-# 한글 폰트 설정 (기존 코드에 있다면 생략 가능)
-plt.rcParams['font.family'] = 'Malgun Gothic'
-plt.rcParams['axes.unicode_minus'] = False
 
+# --- 7. 머신러닝(AI) 군집 분석 결과 (추가된 부분) ---
 st.header('5. 머신러닝(AI) 군집 분석 결과: 우리 데이터는 어떻게 나뉠까?')
 
 st.markdown('''
@@ -149,12 +157,11 @@ st.markdown('''
 * **설정값(K):** 3 (범죄를 3개의 그룹으로 나누라고 컴퓨터에게 지시)
 ''')
 
-# 1. 머신러닝에 사용할 데이터 준비 (결측치 제거)
-# df는 기존 코드에서 불러온 원본 데이터프레임이라고 가정합니다.
-ml_data = df[['범죄명', '동종재범률', '단기_1년_이내_재범률', '장기_3년_초과_재범률']].dropna()
+# 1. 머신러닝에 사용할 데이터 준비 (위에서 만든 df_final 재사용)
+ml_data = df_final[['범죄명', '동종재범률', '단기1년재범률', '장기3년초과재범률']].dropna()
 
 # 모델 학습을 위해 범죄명은 빼고 숫자 데이터만 X에 저장
-X = ml_data[['동종재범률', '단기_1년_이내_재범률', '장기_3년_초과_재범률']]
+X = ml_data[['동종재범률', '단기1년재범률', '장기3년초과재범률']]
 
 # 2. K-Means 모델 학습 및 예측
 kmeans = KMeans(n_clusters=3, random_state=42)
@@ -176,7 +183,7 @@ fig, ax = plt.subplots(figsize=(10, 6))
 sns.scatterplot(
     data=ml_data, 
     x='동종재범률', 
-    y='단기_1년_이내_재범률', 
+    y='단기1년재범률', 
     hue='그룹', 
     palette='Set2', 
     s=100, 
